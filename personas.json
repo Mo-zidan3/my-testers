@@ -27,6 +27,15 @@
     "device": {"name": "Pixel 6, Android 13", "profile": "pixel_6", "android_api": 33, "font_scale": 1.15, "theme": "light"}
   },
   {
+    "id": "layla14",
+    "platform": "android",
+    "profile": "Pharmacist, 39, reads Arabic, expects every screen to flow right to left.",
+    "goal": "Do the main task end to end and check that text, icons and arrows are mirrored.",
+    "locale": "ar-EG",
+    "geo": [30.0444, 31.2357],
+    "device": {"name": "Pixel 7, Android 14", "profile": "pixel_7", "android_api": 34, "font_scale": 1.15, "theme": "light"}
+  },
+  {
     "id": "kenji",
     "platform": "android",
     "profile": "Office worker, 29, reads Japanese, uses the app one-handed on the train, flaky connection.",
