@@ -39,19 +39,23 @@ if [ -n "${DEVICE_PIN:-}" ]; then
 fi
 # Flutter apps only expose their semantics tree to uiautomator while Android
 # accessibility is on. Enable a system accessibility service that does not take
-# over taps (Sound Amplifier, Select to Speak, Switch Access; not TalkBack).
+# over taps (TalkBack turns taps into focus + double tap).
 A11Y_SVC=""
-for svc in \
-  com.google.android.accessibility.soundamplifier/com.google.android.accessibility.soundamplifier.SoundAmplifierService \
-  com.google.android.accessibility.selecttospeak/com.google.android.accessibility.selecttospeak.SelectToSpeakService \
-  com.google.android.accessibility.switchaccess/com.android.switchaccess.SwitchAccessService; do
-  pkg=${svc%%/*}
-  if adb shell pm list packages 2>/dev/null | grep -q "^package:$pkg$"; then A11Y_SVC=$svc; break; fi
+SERVICES=$(adb shell cmd package query-services --brief -a android.accessibilityservice.AccessibilityService 2>/dev/null | tr -d '\r')
+for want in soundamplifier selecttospeak accessibilitymenu switchaccess; do
+  pick=$(printf '%s\n' "$SERVICES" | grep -oE "[A-Za-z0-9_.]+/[A-Za-z0-9_.]+" | grep -i "$want" | head -1)
+  if [ -n "$pick" ]; then A11Y_SVC=$pick; break; fi
 done
+if [ -z "$A11Y_SVC" ]; then
+  A11Y_SVC=$(printf '%s\n' "$SERVICES" | grep -oE "[A-Za-z0-9_.]+/[A-Za-z0-9_.]+" | grep -vi talkback | head -1)
+fi
 if [ -n "$A11Y_SVC" ]; then
+  case "${A11Y_SVC#*/}" in .*) A11Y_SVC="${A11Y_SVC%%/*}/${A11Y_SVC%%/*}${A11Y_SVC#*/}" ;; esac
   adb shell settings put secure enabled_accessibility_services "$A11Y_SVC"
   adb shell settings put secure accessibility_enabled 1
   echo "Accessibility service on for the UI tree: ${A11Y_SVC%%/*}"
+else
+  echo "No accessibility service found for the UI tree (Flutter semantics stay hidden)"
 fi
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes

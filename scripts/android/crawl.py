@@ -302,6 +302,11 @@ class Crawler:
         self.number, self.filled = 0, set()
         self.phone.restart()
         self.look()
+        for _ in range(6):   # a first screen after unlock can take a few seconds to load
+            if not self.in_app() or self.view["controls"] or self.view["fields"]:
+                break
+            time.sleep(2)
+            self.look()
 
     def fill(self, screen):
         """The empty fields of this screen, once per start of the app, with test values."""
