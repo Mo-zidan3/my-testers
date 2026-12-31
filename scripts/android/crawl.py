@@ -162,6 +162,28 @@ class Phone:
         subprocess.run([sys.executable, "scripts/android/type.py", text], cwd=ROOT, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, check=False, timeout=120)
 
+    def answer_device_credential(self, pin, xml_path):
+        """The system's own device-credential prompt (BiometricPrompt asking for the lock PIN):
+        type the test device PIN into its field and confirm. Only called when DEVICE_PIN is set."""
+        try:
+            root = ET.parse(xml_path).getroot()
+        except (OSError, ET.ParseError):
+            return False
+        field = next((n for n in root.iter("node") if n.get("resource-id") == "com.android.systemui:id/lockPassword"), None)
+        if field is None:
+            return False
+        m = re.findall(r"\d+", field.get("bounds") or "")
+        if len(m) != 4:
+            return False
+        x, y = (int(m[0]) + int(m[2])) // 2, (int(m[1]) + int(m[3])) // 2
+        self.adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(1)
+        self.adb("shell", "input", "text", pin)
+        time.sleep(0.5)
+        self.adb("shell", "input", "keyevent", "66")
+        time.sleep(3)
+        return True
+
     def hide_keyboard(self):
         if "mInputShown=true" in self.adb("shell", "dumpsys", "input_method", quiet=True):
             self.back()
@@ -178,7 +200,10 @@ class Phone:
         for _ in range(15):   # a first start can take a while (a splash screen, a JavaScript bundle to load)
             time.sleep(3)
             self.adb("shell", "uiautomator", "dump", "/data/local/tmp/crawl.xml", quiet=True)
-            packages, fields, controls = read_view(self.adb("exec-out", "cat", "/data/local/tmp/crawl.xml", quiet=True))
+            xml_text = self.adb("exec-out", "cat", "/data/local/tmp/crawl.xml", quiet=True)
+            if "com.android.systemui:id/lockPassword" in xml_text:
+                break   # the app asks for the device lock PIN; look() answers it when DEVICE_PIN is set
+            packages, fields, controls = read_view(xml_text)
             if self.app_id in packages and (fields or controls):
                 break
 
@@ -195,14 +220,21 @@ class Crawler:
 
     # ---------- seeing ----------
     def look(self):
-        self.number += 1
-        number = f"{self.number:02d}"
-        printed = self.phone.look(self.folder, number)
-        xml_path = self.folder / f"{number}.xml"
-        try:
-            xml_text = xml_path.read_text(encoding="utf-8")
-        except OSError:
-            xml_text = ""
+        pin = os.environ.get("DEVICE_PIN", "")
+        for _ in range(3):
+            self.number += 1
+            number = f"{self.number:02d}"
+            printed = self.phone.look(self.folder, number)
+            xml_path = self.folder / f"{number}.xml"
+            try:
+                xml_text = xml_path.read_text(encoding="utf-8")
+            except OSError:
+                xml_text = ""
+            if pin and "com.android.systemui:id/lockPassword" in xml_text and self.app_id not in xml_text:
+                if self.phone.answer_device_credential(pin, xml_path):
+                    time.sleep(2)
+                    continue
+            break
         packages, fields, controls = read_view(xml_text)
         if "ERRORS SINCE LAST SCREENSHOT" in printed:
             self.issues.append({"title": "An error or a crash was logged", "severity": "major",
