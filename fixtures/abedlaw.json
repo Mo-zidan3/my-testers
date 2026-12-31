@@ -1,0 +1,9 @@
+{
+  "app_id": ["com.abedlaw.assistant.demo"],
+  "android": {
+    "permissions": ["android.permission.POST_NOTIFICATIONS"],
+    "appops": {
+      "SCHEDULE_EXACT_ALARM": "allow"
+    }
+  }
+}
