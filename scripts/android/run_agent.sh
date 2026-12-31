@@ -37,6 +37,22 @@ if [ -n "${DEVICE_PIN:-}" ]; then
     adb shell locksettings set-pin "$DEVICE_PIN" >/dev/null 2>&1
   } || echo "warning: could not set the device PIN"
 fi
+# Flutter apps only expose their semantics tree to uiautomator while Android
+# accessibility is on. Enable a system accessibility service that does not take
+# over taps (Sound Amplifier, Select to Speak, Switch Access; not TalkBack).
+A11Y_SVC=""
+for svc in \
+  com.google.android.accessibility.soundamplifier/com.google.android.accessibility.soundamplifier.SoundAmplifierService \
+  com.google.android.accessibility.selecttospeak/com.google.android.accessibility.selecttospeak.SelectToSpeakService \
+  com.google.android.accessibility.switchaccess/com.android.switchaccess.SwitchAccessService; do
+  pkg=${svc%%/*}
+  if adb shell pm list packages 2>/dev/null | grep -q "^package:$pkg$"; then A11Y_SVC=$svc; break; fi
+done
+if [ -n "$A11Y_SVC" ]; then
+  adb shell settings put secure enabled_accessibility_services "$A11Y_SVC"
+  adb shell settings put secure accessibility_enabled 1
+  echo "Accessibility service on for the UI tree: ${A11Y_SVC%%/*}"
+fi
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes
 # High contrast text and color blindness filter. Animations are already off on every emulator (disable-animations in the workflow).
