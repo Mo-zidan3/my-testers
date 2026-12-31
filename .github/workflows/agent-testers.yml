@@ -365,6 +365,7 @@ jobs:
           NETWORK: ${{ matrix.network }}
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
+          DEVICE_PIN: ${{ vars.DEVICE_PIN }}
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
